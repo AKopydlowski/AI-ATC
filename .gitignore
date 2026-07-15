@@ -1,0 +1,39 @@
+# ---------------------------------------------------------------------------
+# Python / environment
+# ---------------------------------------------------------------------------
+.venv/
+__pycache__/
+*.pyc
+
+# ---------------------------------------------------------------------------
+# Build artifacts (PyInstaller)
+# ---------------------------------------------------------------------------
+build/
+dist/
+*.spec
+selftest.log
+
+# ---------------------------------------------------------------------------
+# Downloaded models (pobierane przez setup.bat / setup_ai.bat) - duze, ~GB
+# ---------------------------------------------------------------------------
+models/
+
+# ---------------------------------------------------------------------------
+# Instalatory / binaria
+# ---------------------------------------------------------------------------
+*.exe
+OllamaSetup.exe
+
+# ---------------------------------------------------------------------------
+# WRAZLIWE / WLASNOSC AUTORA - nie trafia do publicznego repo
+# ---------------------------------------------------------------------------
+# Baza frazeologii - autorska wiedza (few-shot dla agenta).
+# Uzytkownik tworzy wlasna kopie z frazeologia.example.md.
+frazeologia.md
+
+# Brief projektowy zawiera surowy, rzeczywisty transkrypt EPPO.
+prompt-dla-agenta-ATC-trainer.md
+
+# Nagrania (prawa autorskie / material prywatny). Zostaje tylko instrukcja.
+nagrania/*
+!nagrania/CZYTAJ_MNIE.txt
