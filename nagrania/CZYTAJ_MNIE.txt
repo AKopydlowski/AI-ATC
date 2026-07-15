@@ -1,0 +1,31 @@
+== FOLDER NA NAGRANIA VFR ==
+
+Dwa sposoby dodania nagrania do bazy:
+
+A) Z LINKU (najprostsze) - uruchom w katalogu aplikacji:  import_link.bat
+   Wklej link (YouTube, LiveATC, itp.) i nacisnij Enter. Program sam:
+   pobierze audio -> zamieni na tekst -> podzieli na role -> doda do bazy.
+   (mozesz wkleic kilka linkow po kolei; pusta linia konczy)
+
+B) Z PLIKOW - wrzuc tutaj pliki audio (mp3, wav, m4a, ogg) i uruchom:
+   import_audio.bat
+
+Co robi program:
+  1. Zamieni nagranie na tekst (Whisper, offline).
+  2. Podzieli je na role Pilot:/Kontroler: (lokalny agent Ollama).
+  3. FILTR JAKOSCI odrzuci smiec i halucynacje (np. "Thank you", "Napisy...").
+  4. Dopisze do frazeologia.md jako nowa sekcja "## VFR - ...".
+Agent AI od razu korzysta z nowej wiedzy - bez przebudowy aplikacji.
+
+Skad wziac nagrania VFR (uzywaj tylko materialow, do ktorych masz prawo):
+  - YouTube -> nasluchy VFR / relacje z lotow (wklej link w import_link.bat).
+  - LiveATC.net -> zakladka "Archives" (archiwalne nagrania wieze/FIS).
+  - Wlasne nagrania z odbiornika lotniczego / aplikacji nasluchowej.
+  - VATSIM/IVAO (loty online) - wlasne sesje.
+
+Wskazowki:
+  - Krotsze nagrania (jedna wymiana / jeden lot) daja czystszy podzial rol.
+  - Po imporcie warto otworzyc frazeologia.md i poprawic bledy transkrypcji
+    (znaki wywolawcze, liczby) - baza bedzie jeszcze lepsza.
+  - Nagrania po angielsku:  import_link.bat --en   (albo import_audio.bat --en)
+  - Plik _zaimportowane.txt pamieta, co juz wczytano (usun wpis, by wczytac ponownie).
