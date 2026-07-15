@@ -1,0 +1,31 @@
+HOLD SHORT — Proprietary Software License
+Copyright (c) 2026 Aleksander (GitHub: AKopydlowski). All rights reserved.
+
+This repository and its source code (the "Software") are made publicly
+viewable for reference and portfolio purposes only. The Software is
+proprietary and remains the exclusive property of the copyright holder.
+
+NO LICENSE OR RIGHT IS GRANTED to any person to use, copy, modify, merge,
+publish, distribute, sublicense, sell, or create derivative works of the
+Software, in whole or in part, without the prior written permission of the
+copyright holder.
+
+Viewing the source code on the hosting platform is permitted. Any other use
+— including but not limited to copying into another project, running for a
+commercial purpose, or redistribution — requires explicit written consent.
+
+ADDITIONALLY, the following materials are the intellectual property of the
+copyright holder and are NOT included in this repository. They are neither
+licensed nor released under any terms:
+  - the phraseology knowledge base (`frazeologia.md`);
+  - the source design brief containing real ATC transcripts;
+  - all audio recordings.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+For permissions and inquiries, contact the copyright holder via GitHub.

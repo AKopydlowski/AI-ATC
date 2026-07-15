@@ -99,6 +99,7 @@ Agent korzysta z nowej wiedzy od razu, bez przebudowy. Wersja angielska:
 | `atc_engine.py` | silnik: scenariusz (Tryb A), bank intencji (Tryb B), ocena readbacku |
 | `import_audio.py` | import nagrań / linków → baza frazeologii (Whisper + Ollama + filtr) |
 | `frazeologia.example.md` | szablon formatu bazy (skopiuj → `frazeologia.md`) |
+| `DESIGN.md` | brief projektowy — pomysł, struktura i wymagania aplikacji |
 | `index.html` | wczesny prototyp przeglądarkowy (Web Speech API) — poglądowy |
 | `setup.bat` / `run.bat` / `build_exe.bat` | instalacja / uruchomienie / budowa `.exe` |
 | `setup_ai.bat` | instalacja Ollamy + modelu AI |
@@ -107,6 +108,14 @@ Agent korzysta z nowej wiedzy od razu, bez przebudowy. Wersja angielska:
 > **Poza repozytorium** (własność autora / dane wrażliwe / duże pliki):
 > `frazeologia.md` (autorska baza), nagrania, pobierane modele Whisper/Ollama,
 > `.venv/`, `dist/`, instalatory.
+
+## Licencja
+
+Oprogramowanie **własnościowe — wszelkie prawa zastrzeżone** (patrz `LICENSE`).
+Kod jest publicznie widoczny wyłącznie w celach poglądowych/portfolio; użycie,
+kopiowanie czy rozpowszechnianie wymaga pisemnej zgody autora. Autorska baza
+frazeologii, brief z prawdziwymi transkryptami oraz nagrania **nie są** częścią
+repozytorium ani objęte żadną licencją.
 
 ## Uwaga
 
