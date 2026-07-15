@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HOLD SHORT — trener łączności radiowej ATC</title>
+<style>
+  :root{
+    --bg:#0a1119; --panel:#111d2b; --panel2:#0d1622; --line:#1e3348;
+    --ink:#dbe7f2; --muted:#7d94a8; --accent:#37c6ff; --accent2:#8affc1;
+    --amber:#ffce54; --red:#ff6b6b; --green:#48d774; --pilot:#8affc1; --atc:#37c6ff;
+    --radius:12px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:"Segoe UI",Roboto,system-ui,sans-serif;
+    background:radial-gradient(1200px 800px at 70% -10%,#12283b 0%,var(--bg) 55%);
+    color:var(--ink); font-size:15px; line-height:1.45;
+  }
+  h1,h2,h3{margin:0 0 .4em; font-weight:600}
+  button{font-family:inherit;cursor:pointer}
+  a{color:var(--accent)}
+  .mono{font-family:"Consolas","SF Mono",ui-monospace,monospace}
+  .hidden{display:none !important}
+
+  header.topbar{
+    display:flex;align-items:center;gap:14px;padding:12px 18px;
+    border-bottom:1px solid var(--line);background:var(--panel2);
+    position:sticky;top:0;z-index:10;flex-wrap:wrap;
+  }
+  .logo{font-weight:800;letter-spacing:2px;font-size:18px}
+  .logo b{color:var(--accent)}
+  .badge{font-size:11px;color:var(--muted);border:1px solid var(--line);
+    padding:2px 8px;border-radius:20px}
+  .spacer{flex:1}
+  .top-btn{background:transparent;border:1px solid var(--line);color:var(--ink);
+    padding:6px 12px;border-radius:8px;font-size:13px}
+  .top-btn:hover{border-color:var(--accent)}
+
+  .wrap{max-width:1200px;margin:0 auto;padding:18px}
+
+  /* ---------- Setup screen ---------- */
+  .setup{max-width:760px;margin:24px auto;background:var(--panel);
+    border:1px solid var(--line);border-radius:var(--radius);padding:26px}
+  .setup h1{font-size:24px}
+  .lead{color:var(--muted);margin-bottom:20px}
+  .field{margin-bottom:18px}
+  .field > label{display:block;font-size:13px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.6px;margin-bottom:7px}
+  input[type=text],select{
+    width:100%;background:var(--panel2);border:1px solid var(--line);
+    color:var(--ink);padding:10px 12px;border-radius:8px;font-size:15px}
+  input:focus,select:focus{outline:none;border-color:var(--accent)}
+  .choices{display:flex;gap:10px;flex-wrap:wrap}
+  .choice{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:12px 14px;cursor:pointer;transition:.15s}
+  .choice:hover{border-color:var(--accent)}
+  .choice.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;
+    background:#12283b}
+  .choice .t{font-weight:600}
+  .choice .d{font-size:12px;color:var(--muted);margin-top:3px}
+  .start-btn{width:100%;margin-top:8px;background:linear-gradient(90deg,var(--accent),#2b9fd6);
+    color:#04121c;border:none;padding:14px;border-radius:10px;font-size:16px;font-weight:700}
+  .start-btn:hover{filter:brightness(1.08)}
+
+  /* ---------- Training layout ---------- */
+  .grid{display:grid;grid-template-columns:270px 1fr 260px;gap:16px;align-items:start}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px}
+  .card h3{font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+
+  /* progress strips */
+  .strip{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;
+    margin-bottom:6px;background:var(--panel2);border:1px solid transparent;font-size:13px}
+  .strip .dot{width:9px;height:9px;border-radius:50%;background:var(--line);flex:none}
+  .strip.done .dot{background:var(--green)}
+  .strip.cur{border-color:var(--accent);background:#12283b}
+  .strip.cur .dot{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+  .strip .st{font-size:10px;color:var(--muted);margin-left:auto}
+
+  /* instruments */
+  .inst{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .gauge{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .gauge .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .gauge .v{font-size:17px;font-weight:700;color:var(--accent2)}
+
+  /* radio log */
+  .radio{min-height:340px;display:flex;flex-direction:column}
+  .log{flex:1;overflow-y:auto;max-height:46vh;padding-right:4px}
+  .msg{margin-bottom:12px;max-width:92%}
+  .msg .who{font-size:10px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:3px}
+  .msg .bubble{padding:9px 12px;border-radius:10px;font-size:14.5px}
+  .msg.atc{margin-right:auto}
+  .msg.atc .who{color:var(--atc)}
+  .msg.atc .bubble{background:#0f2536;border:1px solid #1c4258}
+  .msg.pilot{margin-left:auto;text-align:right}
+  .msg.pilot .who{color:var(--pilot)}
+  .msg.pilot .bubble{background:#12301f;border:1px solid #1f5236;text-align:left}
+  .msg.sys .bubble{background:transparent;border:1px dashed var(--line);color:var(--muted);
+    font-size:13px}
+  .msg.sys{max-width:100%}
+  .fb-good{color:var(--green)} .fb-warn{color:var(--amber)} .fb-bad{color:var(--red)}
+
+  .interim{min-height:20px;color:var(--muted);font-style:italic;font-size:13px;
+    padding:4px 2px}
+
+  /* controls */
+  .controls{border-top:1px solid var(--line);padding-top:12px;margin-top:8px}
+  .ptt{width:100%;padding:16px;border:none;border-radius:10px;font-size:16px;font-weight:700;
+    background:linear-gradient(90deg,#48d774,#2fae5c);color:#052012;transition:.1s;
+    user-select:none;-webkit-user-select:none;touch-action:none}
+  .ptt:active,.ptt.live{transform:scale(.99);background:linear-gradient(90deg,#ff6b6b,#e04b4b);
+    color:#2a0808;box-shadow:0 0 22px rgba(255,107,107,.5)}
+  .ptt.live::after{content:" — NADAJESZ"}
+  .textrow{display:flex;gap:8px;margin-top:10px}
+  .textrow input{flex:1}
+  .textrow button{background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+    padding:0 16px;border-radius:8px}
+  .textrow button:hover{border-color:var(--accent)}
+  .hintbox{margin-top:10px}
+  .hintbox summary{cursor:pointer;color:var(--muted);font-size:13px}
+  .hintbox .hint{margin-top:8px;padding:10px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:8px;font-size:13.5px}
+  .hintbox .hint .lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+
+  .modechips{display:flex;gap:6px;margin-bottom:10px}
+  .chip{flex:1;text-align:center;padding:8px;border-radius:8px;background:var(--panel2);
+    border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--muted)}
+  .chip.sel{border-color:var(--accent);color:var(--ink);background:#12283b}
+
+  .side-note{font-size:12px;color:var(--muted);margin-top:6px}
+  .btn-sm{background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+    padding:7px 10px;border-radius:8px;font-size:12.5px;width:100%;margin-top:8px}
+  .btn-sm:hover{border-color:var(--accent)}
+
+  /* status pill */
+  .status{font-size:12.5px;padding:6px 10px;border-radius:8px;background:var(--panel2);
+    border:1px solid var(--line);margin-bottom:10px;color:var(--muted)}
+  .status b{color:var(--ink)}
+
+  /* Ollama panel */
+  .toggle{display:flex;align-items:center;gap:8px;font-size:13px}
+  .toggle input{width:auto}
+  .ol-status{font-size:11px;margin-top:6px}
+  .ol-ok{color:var(--green)} .ol-off{color:var(--muted)} .ol-err{color:var(--red)}
+
+  /* modal */
+  .modal-bg{position:fixed;inset:0;background:rgba(3,8,14,.72);display:flex;
+    align-items:center;justify-content:center;z-index:50;padding:18px}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    max-width:520px;width:100%;padding:24px;max-height:88vh;overflow:auto}
+  .modal h2{font-size:20px}
+  .stat-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+  .stat-row .v{font-weight:700;color:var(--accent2)}
+
+  .disclaimer{max-width:1200px;margin:22px auto 40px;padding:12px 18px;color:var(--muted);
+    font-size:12px;border-top:1px solid var(--line);text-align:center}
+  .disclaimer b{color:var(--amber)}
+
+  details.emerg summary{color:var(--amber);cursor:pointer;font-size:12px}
+  .emerg .body{font-size:12.5px;margin-top:8px;color:var(--muted)}
+  .emerg .body code{color:var(--red);font-weight:700}
+
+  @media (max-width:960px){
+    .grid{grid-template-columns:1fr}
+    .log{max-height:38vh}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo"><b>HOLD</b> SHORT</div>
+  <div class="badge">trener łączności ATC · darmowy · offline</div>
+  <div class="spacer"></div>
+  <button class="top-btn" id="btnRestart">↻ Nowy lot</button>
+  <button class="top-btn" id="btnConfig">⚙ Konfiguracja</button>
+</header>
+
+<!-- ================= SETUP ================= -->
+<section id="setup" class="setup">
+  <h1>Konfiguracja lotu</h1>
+  <p class="lead">Ćwicz prawdziwą frazeologię radiową głosem. Rozpoznawanie i synteza mowy
+     działają lokalnie w przeglądarce (Web Speech API) — bez płatnych API i bez serwera.</p>
+
+  <div class="field">
+    <label for="cfgCall">Znak wywoławczy</label>
+    <input type="text" id="cfgCall" class="mono" value="SP-SMF" autocomplete="off">
+  </div>
+
+  <div class="field">
+    <label>Język frazeologii</label>
+    <div class="choices" id="cfgLang">
+      <div class="choice sel" data-v="pl"><div class="t">Polski</div><div class="d">frazeologia krajowa (jak w przykładzie EPPO)</div></div>
+      <div class="choice" data-v="en"><div class="t">Angielski</div><div class="d">standard ICAO</div></div>
+      <div class="choice" data-v="both"><div class="t">Oba</div><div class="d">ATC mówi po polsku, podpowiedzi PL+EN</div></div>
+    </div>
+  </div>
+
+  <div class="field">
+    <label>Tryb</label>
+    <div class="choices" id="cfgMode">
+      <div class="choice sel" data-v="lesson"><div class="t">A · Lekcja</div><div class="d">liniowa sekwencja z kontrolą readbacku (dla początkujących)</div></div>
+      <div class="choice" data-v="free"><div class="t">B · Swobodna rozmowa</div><div class="d">rozmowa z Informacją (FIS) rozpoznawana po intencji</div></div>
+    </div>
+  </div>
+
+  <div class="field" id="cfgScenWrap">
+    <label>Scenariusz (Tryb A)</label>
+    <div class="choices" id="cfgScen">
+      <div class="choice sel" data-v="full"><div class="t">Pełny lot</div><div class="d">Delivery → Wieża → start → radar → Informacja (FIS)</div></div>
+      <div class="choice" data-v="circuit"><div class="t">Krąg VFR</div><div class="d">Delivery → kołowanie → start → krąg → lądowanie</div></div>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="cfgApt">Lotnisko</label>
+    <select id="cfgApt">
+      <option value="EPPO" selected>EPPO — Poznań-Ławica</option>
+    </select>
+    <div class="side-note">Dane (częstotliwości, punkty VFR, drogi kołowania) można rozszerzać o kolejne lotniska w strukturze <span class="mono">AIRPORTS</span>.</div>
+  </div>
+
+  <button class="start-btn" id="btnStart">▶ Rozpocznij trening</button>
+  <p class="side-note" style="margin-top:14px" id="sttWarn"></p>
+</section>
+
+<!-- ================= TRAINING ================= -->
+<section id="training" class="wrap hidden">
+  <div class="grid">
+
+    <!-- LEFT: progress + instruments -->
+    <aside>
+      <div class="card" id="stripsCard">
+        <h3>Paski postępu lotu</h3>
+        <div id="strips"></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Przyrządy</h3>
+        <div class="inst" id="instruments"></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <details class="emerg">
+          <summary>⚠ Frazeologia awaryjna (wiedza)</summary>
+          <div class="body">
+            Moduł edukacyjny — <b>nie</b> jest to grywalny scenariusz.<br><br>
+            <b>Pilny (urgency):</b> <code>PAN PAN, PAN PAN, PAN PAN</code> — [stacja], [znak], rodzaj problemu, zamiar. Sytuacja poważna, ale nie zagraża bezpośrednio życiu.<br><br>
+            <b>Nagły (distress):</b> <code>MAYDAY, MAYDAY, MAYDAY</code> — [stacja], [znak], rodzaj zagrożenia, pozycja/wysokość, liczba osób, zamiar. Bezpośrednie zagrożenie życia. Kontroler oczekuje tych elementów i zapewnia pierwszeństwo.
+          </div>
+        </details>
+      </div>
+    </aside>
+
+    <!-- CENTER: radio -->
+    <main class="card radio">
+      <div class="modechips" id="modeChips">
+        <div class="chip" data-m="lesson">A · Lekcja</div>
+        <div class="chip" data-m="free">B · Swobodna</div>
+      </div>
+      <div class="status" id="status">Ładowanie…</div>
+      <div class="log" id="log"></div>
+      <div class="interim" id="interim"></div>
+
+      <div class="controls">
+        <button class="ptt" id="ptt">🎙 PRZYTRZYMAJ, ABY MÓWIĆ</button>
+        <div class="textrow">
+          <input type="text" id="textIn" placeholder="…albo wpisz transmisję i wciśnij Enter" class="mono">
+          <button id="sendText">Nadaj</button>
+        </div>
+        <details class="hintbox">
+          <summary>💡 Podpowiedź frazeologii</summary>
+          <div class="hint" id="hint"></div>
+        </details>
+      </div>
+    </main>
+
+    <!-- RIGHT: settings / ollama -->
+    <aside>
+      <div class="card">
+        <h3>Instruktor AI (Ollama)</h3>
+        <label class="toggle"><input type="checkbox" id="olEnable"> Włącz ocenę przez lokalny LLM</label>
+        <div class="side-note">Opcjonalne. Wymaga uruchomionej <a href="https://ollama.com" target="_blank" rel="noopener">Ollamy</a> na tym komputerze. W 100% lokalnie i darmowo. Bez Ollamy działa silnik regułowy.</div>
+        <div class="field" style="margin-top:10px">
+          <label for="olModel" style="font-size:11px">Model</label>
+          <input type="text" id="olModel" class="mono" value="SpeakLeash/bielik-11b-v2.3-instruct">
+        </div>
+        <button class="btn-sm" id="olTest">Testuj połączenie</button>
+        <div class="ol-status ol-off" id="olStatus">Wyłączony</div>
+        <div class="side-note" style="margin-top:8px">Instalacja:<br>
+          <span class="mono">ollama pull SpeakLeash/bielik-11b-v2.3-instruct</span><br>
+          Lżej: <span class="mono">bielik-7b-instruct</span> · wielojęz.: <span class="mono">qwen2.5:7b-instruct</span>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>Sterowanie</h3>
+        <button class="btn-sm" id="btnRepeat">🔁 Powtórz ostatnią transmisję ATC</button>
+        <button class="btn-sm" id="btnSkip">⤼ Podpowiedz i przejdź dalej</button>
+        <label class="toggle" style="margin-top:10px"><input type="checkbox" id="ttsOn" checked> Głos ATC (TTS)</label>
+        <div class="side-note" id="voiceInfo"></div>
+      </div>
+    </aside>
+
+  </div>
+</section>
+
+<div class="disclaimer">
+  <b>Uwaga:</b> to narzędzie treningowe z uproszczoną, poglądową frazeologią. Nie zastępuje
+  oficjalnego szkolenia, AIP Polska ani rzeczywistych procedur lotniska. Nie używać do
+  rzeczywistej łączności.
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   HOLD SHORT — ATC radio trainer (single file, no backend)
+   ============================================================ */
+
+/* ---------- Airport data (extensible) ---------- */
+const AIRPORTS = {
+  EPPO: {
+    name: "Poznań-Ławica",
+    delivery: "Poznań Delivery",
+    tower:    "Poznań Wieża",
+    towerEN:  "Poznań Tower",
+    info:     "Poznań Informacja",
+    infoEN:   "Poznań Information",
+    freqDelivery: "121.905",
+    freqTower:    "119.980",
+    freqInfo:     "126.300",
+    runways: ["28","10"],
+    taxiways: [["Golf","Alfa"], ["Foxtrot","Bravo"]],
+    vfrPoints: ["Delta","November","Sierra","Whiskey"],
+    destinations: ["Piła","Leszno","Gniezno"]
+  }
+};
+
+const NATO = {A:"Alfa",B:"Bravo",C:"Charlie",D:"Delta",E:"Echo",F:"Foxtrot",G:"Golf",
+  H:"Hotel",I:"India",J:"Juliett",K:"Kilo",L:"Lima",M:"Mike",N:"November",O:"Oscar",
+  P:"Papa",Q:"Quebec",R:"Romeo",S:"Sierra",T:"Tango",U:"Uniform",V:"Victor",W:"Whiskey",
+  X:"X-ray",Y:"Yankee",Z:"Zulu"};
+
+/* ---------- Global state ---------- */
+const CFG = { call:"SP-SMF", lang:"pl", mode:"lesson", scenario:"full", apt:"EPPO" };
+let FS = null;        // flight state (randomised params)
+let TURNS = [];       // Mode A turn list
+let turnIdx = 0;
+let stats = { total:0, firstTry:0, retries:0 };
+let curTurnAttempted = false;
+let lastAtcText = "";
+const OL = { enabled:false, model:"SpeakLeash/bielik-11b-v2.3-instruct", ok:false };
+
+/* ============================================================
+   Text normalisation & number extraction
+   ============================================================ */
+function stripDiacritics(s){
+  return s.normalize("NFD").replace(/[̀-ͯ]/g,"")
+    .replace(/ł/g,"l").replace(/Ł/g,"L");
+}
+function norm(s){
+  return stripDiacritics((s||"").toLowerCase())
+    .replace(/[^\w\s.]/g," ")     // keep dot (for frequencies)
+    .replace(/\s+/g," ").trim();
+}
+const DIGIT_WORDS = {
+  zero:"0",oh:"0",jeden:"1",one:"1",dwa:"2",two:"2",trzy:"3",three:"3",
+  cztery:"4",four:"4",piec:"5",five:"5",szesc:"6",six:"6",siedem:"7",seven:"7",
+  osiem:"8",eight:"8",dziewiec:"9",nine:"9",niner:"9"
+};
+const PHRASES = [
+  ["one thousand five hundred","1500"],["tysiac piecset","1500"],
+  ["eight hundred","800"],["osiemset","800"],
+  ["seven hundred","700"],["siedemset","700"],
+  ["six hundred","600"],["szescset","600"],
+  ["five hundred","500"],["piecset","500"],
+  ["four hundred","400"],["czterysta","400"],
+  ["three hundred","300"],["trzysta","300"],
+  ["two hundred","200"],["dwiescie","200"],
+  ["one thousand","1000"],["tysiac","1000"],["sto","100"]
+];
+// returns array of digit-run strings found in normalised text
+function extractNums(n){
+  let s = n;
+  for(const [a,b] of PHRASES) s = s.split(a).join(b);
+  const toks = s.split(/\s+/);
+  const runs=[]; let cur="";
+  for(const t of toks){
+    if(/^\d+$/.test(t)) cur+=t;
+    else if(DIGIT_WORDS[t]!==undefined) cur+=DIGIT_WORDS[t];
+    else if(/^\d+\.\d+$/.test(t)){ if(cur){runs.push(cur);cur="";} runs.push(t.replace(".","")); }
+    else { if(cur){runs.push(cur);cur="";} }
+  }
+  if(cur) runs.push(cur);
+  return runs;
+}
+// build a matching context for one transmission
+function ctxFor(text){
+  const n = norm(text);
+  return { raw:text, norm:n, nums:extractNums(n) };
+}
+function hasNum(ctx, target){
+  const t = String(target);
+  return ctx.nums.some(x => x===t || x.includes(t)) || ctx.norm.includes(t);
+}
+function hasWord(ctx, ...words){
+  return words.some(w => ctx.norm.includes(stripDiacritics(w.toLowerCase())));
+}
+function wordCount(ctx){ return ctx.norm ? ctx.norm.split(" ").length : 0; }
+
+/* ============================================================
+   Flight-state randomisation
+   ============================================================ */
+function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+function randInt(a,b){ return a+Math.floor(Math.random()*(b-a+1)); }
+
+function newFlightState(){
+  const A = AIRPORTS[CFG.apt];
+  const rwy = pick(A.runways);
+  const letter = pick(Object.keys(NATO));
+  const squawk = pick(["7000","4271","5301","6203","7010","4502"]);
+  return {
+    apt:A, call:CFG.call.toUpperCase(), lang:CFG.lang,
+    qnh: String(randInt(998,1032)),
+    squawk,
+    wind: { dir: String(randInt(1,36)*10).padStart(3,"0"), spd: String(randInt(2,14)) },
+    rwy,
+    turnDir: Math.random()<.5 ? {pl:"prawo",en:"right"} : {pl:"lewo",en:"left"},
+    atis: NATO[letter], atisLetter:letter,
+    alt:"1500", rptAlt: String(randInt(6,12)*100),
+    point: pick(A.vfrPoints),
+    taxi: pick(A.taxiways),
+    dest: pick(A.destinations)
+  };
+}
+
+/* ============================================================
+   Language helper
+   ============================================================ */
+const isEN = () => FS.lang==="en";
+function L(pl,en){ return isEN() ? en : pl; }
+
+/* ============================================================
+   MODE A — scenario turns
+   Each turn: { station, kind, lead, required[], followup, hint }
+   - lead: spoken by ATC when turn begins (null = nothing, e.g. after
+     previous followup already contained the instruction)
+   - required[].critical: true = blocks progress until correct (safety numbers)
+   ============================================================ */
+function E(label_pl,label_en,critical,test){
+  return { label:{pl:label_pl,en:label_en}, critical, test };
+}
+function nonTrivial(ctx){ return wordCount(ctx) >= 2; }
+
+function buildScenario(){
+  const s = FS, A = FS.apt, cs = s.call;
+  const T = [];
+
+  // ---- DELIVERY: initial call ----
+  T.push({
+    station:L(A.delivery,"Poznań Delivery"), kind:"init", lead:null,
+    required:[ E("wywołanie stacji","station call",false,ctx=>hasWord(ctx,"delivery")||nonTrivial(ctx)) ],
+    followup:{
+      pl:`${cs}, ${A.delivery}, dzień dobry. Informacja ${s.atis} aktualna, QNH ${s.qnh}. Zezwalam na lot VFR w strefie kontrolowanej lotniska. Po odlocie z pasa ${s.rwy} w ${s.turnDir.pl} na ${s.point}, ${s.alt} stóp lub niżej, squawk ${s.squawk}.`,
+      en:`${cs}, Poznań Delivery, good day. Information ${s.atis} current, QNH ${s.qnh}. Cleared VFR in the controlled zone. After departure runway ${s.rwy} turn ${s.turnDir.en} to ${s.point}, ${s.alt} feet or below, squawk ${s.squawk}.`
+    },
+    hint:{
+      pl:`${A.delivery}, dzień dobry, ${cs}; Na płycie południowej, informacja ${s.atis}, QNH ${s.qnh}; Gotowy do zapisania zgody i uruchomienia.`,
+      en:`Poznań Delivery, good day, ${cs}; South apron, information ${s.atis}, QNH ${s.qnh}; Request VFR clearance and start-up.`
+    }
+  });
+
+  // ---- DELIVERY: read back clearance ----
+  T.push({
+    station:L(A.delivery,"Poznań Delivery"), kind:"readback", lead:null,
+    required:[
+      E(`pas ${s.rwy}`,`runway ${s.rwy}`,true,ctx=>hasNum(ctx,s.rwy)),
+      E(`kierunek (${s.turnDir.pl})`,`turn (${s.turnDir.en})`,false,ctx=>hasWord(ctx,s.turnDir.pl,s.turnDir.en)),
+      E(`wysokość ${s.alt} ft`,`altitude ${s.alt} ft`,true,ctx=>hasNum(ctx,s.alt)),
+      E(`squawk ${s.squawk}`,`squawk ${s.squawk}`,true,ctx=>hasNum(ctx,s.squawk))
+    ],
+    followup:{
+      pl:`${cs}, zapisano poprawnie. Możesz uruchamiać. Po instrukcje kołowania zgłoś się na wieżę ${A.freqTower}. Do usłyszenia.`,
+      en:`${cs}, readback correct. Start-up approved. For taxi contact tower ${A.freqTower}.`
+    },
+    hint:{
+      pl:`Zezwalasz na lot VFR w strefie kontrolowanej; Po odlocie z pasa ${s.rwy} w ${s.turnDir.pl} na ${s.point}, ${s.alt} stóp lub niżej, squawk ${s.squawk}; ${cs}.`,
+      en:`Cleared VFR in the zone; after departure runway ${s.rwy} turn ${s.turnDir.en} to ${s.point}, ${s.alt} feet or below, squawk ${s.squawk}; ${cs}.`
+    }
+  });
+
+  // ---- DELIVERY: confirm start-up + tower freq ----
+  T.push({
+    station:L(A.delivery,"Poznań Delivery"), kind:"readback", lead:null,
+    required:[
+      E(`częstotliwość wieży ${A.freqTower}`,`tower freq ${A.freqTower}`,true,
+        ctx=>hasNum(ctx,A.freqTower.slice(0,3))||hasWord(ctx,"wiez","tower"))
+    ],
+    followup:{ pl:"", en:"" },
+    hint:{
+      pl:`Mam zgodę na uruchomienie; Po instrukcje kołowania zgłoszę się na wieżę ${A.freqTower}. Do usłyszenia, ${cs}.`,
+      en:`Start-up approved; for taxi will contact tower ${A.freqTower}. ${cs}.`
+    }
+  });
+
+  // ---- TOWER: request taxi ----
+  T.push({
+    station:L(A.tower,A.towerEN), kind:"init", lead:null,
+    required:[ E("wywołanie wieży","tower call",false,ctx=>hasWord(ctx,"wiez","tower")||nonTrivial(ctx)) ],
+    followup:{
+      pl:`${cs}, ${A.tower}, dzień dobry. Informacja ${s.atis} aktualna, QNH ${s.qnh}. Kołuj ${s.taxi[0]}, ${s.taxi[1]} do punktu oczekiwania przed pasem ${s.rwy}.`,
+      en:`${cs}, Poznań Tower, good day. Information ${s.atis} current, QNH ${s.qnh}. Taxi via ${s.taxi[0]}, ${s.taxi[1]} to holding point runway ${s.rwy}.`
+    },
+    hint:{
+      pl:`${A.tower}, dzień dobry, ${cs}; Na płycie południowej, informacja ${s.atis}, QNH ${s.qnh}; Gotowy do kołowania.`,
+      en:`Poznań Tower, good day, ${cs}; South apron, information ${s.atis}, QNH ${s.qnh}; Ready to taxi.`
+    }
+  });
+
+  // ---- TOWER: read back taxi ----
+  T.push({
+    station:L(A.tower,A.towerEN), kind:"readback", lead:null,
+    required:[
+      E(`droga kołowania ${s.taxi[0]}`,`taxiway ${s.taxi[0]}`,true,ctx=>hasWord(ctx,s.taxi[0])),
+      E(`droga kołowania ${s.taxi[1]}`,`taxiway ${s.taxi[1]}`,true,ctx=>hasWord(ctx,s.taxi[1])),
+      E(`pas ${s.rwy}`,`runway ${s.rwy}`,true,ctx=>hasNum(ctx,s.rwy))
+    ],
+    followup:{ pl:"", en:"" },
+    hint:{
+      pl:`Kołować ${s.taxi[0]}, ${s.taxi[1]} do punktu oczekiwania przed pasem ${s.rwy}, ${cs}.`,
+      en:`Taxi via ${s.taxi[0]}, ${s.taxi[1]} to holding point runway ${s.rwy}, ${cs}.`
+    }
+  });
+
+  // ---- TOWER: ready for departure ----
+  T.push({
+    station:L(A.tower,A.towerEN), kind:"init", lead:null,
+    required:[ E("gotowość do odlotu","ready for departure",false,ctx=>hasWord(ctx,"gotowy","ready","departure","odlotu")||nonTrivial(ctx)) ],
+    followup:{
+      pl:`${cs}, ${A.tower}. Wiatr ${s.wind.dir} stopni, ${s.wind.spd} węzłów. Pas ${s.rwy}, zezwalam startować.`,
+      en:`${cs}, Poznań Tower. Wind ${s.wind.dir} degrees, ${s.wind.spd} knots. Runway ${s.rwy}, cleared for take-off.`
+    },
+    hint:{
+      pl:`${A.tower}, ${cs}; W punkcie oczekiwania przed pasem ${s.rwy}, gotowy do odlotu.`,
+      en:`Poznań Tower, ${cs}; Holding point runway ${s.rwy}, ready for departure.`
+    }
+  });
+
+  // ---- TOWER: read back take-off clearance ----
+  T.push({
+    station:L(A.tower,A.towerEN), kind:"readback", lead:null,
+    required:[
+      E(`pas ${s.rwy}`,`runway ${s.rwy}`,true,ctx=>hasNum(ctx,s.rwy)),
+      E("zezwolenie na start","cleared for take-off",true,ctx=>hasWord(ctx,"startowac","start","take off","takeoff","departure"))
+    ],
+    followup:{ pl:"", en:"" },
+    hint:{
+      pl:`Zezwalasz startować z pasa ${s.rwy}, ${cs}.`,
+      en:`Cleared for take-off runway ${s.rwy}, ${cs}.`
+    }
+  });
+
+  if(CFG.scenario==="circuit"){
+    // ---- Downwind ----
+    T.push({
+      station:L(A.tower,A.towerEN), kind:"init", lead:null,
+      required:[ E("zgłoszenie pozycji w kręgu","circuit position",false,ctx=>hasWord(ctx,"wleczeniu","downwind","podstawie","base","wietrze")||nonTrivial(ctx)) ],
+      followup:{
+        pl:`${cs}, numer 1, zgłoś na prostej pasa ${s.rwy}.`,
+        en:`${cs}, number 1, report final runway ${s.rwy}.`
+      },
+      hint:{
+        pl:`${A.tower}, ${cs}; Na wleczeniu (downwind), pas ${s.rwy}.`,
+        en:`Poznań Tower, ${cs}; Downwind runway ${s.rwy}.`
+      }
+    });
+    // ---- Final -> landing clearance ----
+    T.push({
+      station:L(A.tower,A.towerEN), kind:"init", lead:null,
+      required:[ E("zgłoszenie na prostej","report final",false,ctx=>hasWord(ctx,"prostej","final")||nonTrivial(ctx)) ],
+      followup:{
+        pl:`${cs}, wiatr ${s.wind.dir} stopni, ${s.wind.spd} węzłów. Pas ${s.rwy}, zezwalam lądować.`,
+        en:`${cs}, wind ${s.wind.dir} degrees, ${s.wind.spd} knots. Runway ${s.rwy}, cleared to land.`
+      },
+      hint:{
+        pl:`${A.tower}, ${cs}; Na prostej, pas ${s.rwy}, do lądowania.`,
+        en:`Poznań Tower, ${cs}; Final, runway ${s.rwy}, to land.`
+      }
+    });
+    // ---- Read back landing clearance ----
+    T.push({
+      station:L(A.tower,A.towerEN), kind:"readback", lead:null,
+      required:[
+        E(`pas ${s.rwy}`,`runway ${s.rwy}`,true,ctx=>hasNum(ctx,s.rwy)),
+        E("zezwolenie na lądowanie","cleared to land",true,ctx=>hasWord(ctx,"ladowac","landowac","landing","land","ladowanie"))
+      ],
+      followup:{ pl:`${cs}, kołuj z pasa w prawo, do usłyszenia.`, en:`${cs}, vacate to the right, good day.` },
+      hint:{ pl:`Zezwalasz lądować pas ${s.rwy}, ${cs}.`, en:`Cleared to land runway ${s.rwy}, ${cs}.` }
+    });
+    return T;
+  }
+
+  // ===== FULL FLIGHT continues: radar + FIS =====
+
+  // ---- Report altitude (ATC prompts first) ----
+  T.push({
+    station:L(A.tower,A.towerEN), kind:"report",
+    lead:{ pl:`${cs}, zgłoś wysokość.`, en:`${cs}, report altitude.` },
+    required:[ E(`wysokość ${s.rptAlt} ft`,`altitude ${s.rptAlt} ft`,true,ctx=>hasNum(ctx,s.rptAlt)) ],
+    followup:{ pl:`${cs}, zidentyfikowany.`, en:`${cs}, identified.` },
+    hint:{ pl:`${s.rptAlt} stóp, ${cs}.`, en:`${s.rptAlt} feet, ${cs}.` }
+  });
+
+  // ---- Leaving zone -> read back info freq ----
+  T.push({
+    station:L(A.tower,A.towerEN), kind:"readback",
+    lead:{
+      pl:`${cs}, opuszczasz przestrzeń kontrolowaną, służba radarowa zakończona. Dalsza łączność ${A.info} ${A.freqInfo}.`,
+      en:`${cs}, leaving controlled airspace, radar service terminated. Further contact ${A.infoEN} ${A.freqInfo}.`
+    },
+    required:[ E(`częstotliwość Informacji ${A.freqInfo}`,`info freq ${A.freqInfo}`,true,
+      ctx=>hasNum(ctx,A.freqInfo.slice(0,3))||hasWord(ctx,"informacj","information")) ],
+    followup:{ pl:"", en:"" },
+    hint:{
+      pl:`Dalsza łączność ${A.info} ${A.freqInfo}, dzięki i do powrotu, ${cs}.`,
+      en:`Further contact ${A.infoEN} ${A.freqInfo}, thanks, ${cs}.`
+    }
+  });
+
+  // ---- FIS: initial call (call and wait) ----
+  T.push({
+    station:L(A.info,A.infoEN), kind:"init", lead:null,
+    required:[ E("wywołanie Informacji","information call",false,ctx=>hasWord(ctx,"informacj","information")||nonTrivial(ctx)) ],
+    followup:{ pl:`${cs}, ${A.info}, witam.`, en:`${cs}, Poznań Information, pass your message.` },
+    hint:{
+      pl:`${A.info}, dzień dobry, ${cs}. (przy FIS: wywołujemy i czekamy na odzew)`,
+      en:`Poznań Information, good day, ${cs}. (FIS: call and wait for reply)`
+    }
+  });
+
+  // ---- FIS: position report ----
+  T.push({
+    station:L(A.info,A.infoEN), kind:"report", lead:null,
+    required:[
+      E(`punkt ${s.point}`,`point ${s.point}`,true,ctx=>hasWord(ctx,s.point)),
+      E(`wysokość ${s.alt} ft`,`altitude ${s.alt} ft`,true,ctx=>hasNum(ctx,s.alt)),
+      E(`QNH ${s.qnh}`,`QNH ${s.qnh}`,true,ctx=>hasNum(ctx,s.qnh))
+    ],
+    followup:{
+      pl:`${cs}, w kontakcie radarowym, QNH ${s.qnh}. Zgłoś ${s.dest}.`,
+      en:`${cs}, radar contact, QNH ${s.qnh}. Report ${s.dest}.`
+    },
+    hint:{
+      pl:`${A.info}, ${cs}; Po opuszczeniu Ławicy przez punkt ${s.point}, wysokość ${s.alt} stóp, QNH ${s.qnh}; Wykonuję zgodnie z planem lotu do ${s.dest}; ${cs}.`,
+      en:`Poznań Information, ${cs}; Leaving Ławica via ${s.point}, altitude ${s.alt} feet, QNH ${s.qnh}; Proceeding as filed to ${s.dest}; ${cs}.`
+    }
+  });
+
+  // ---- FIS: read back ----
+  T.push({
+    station:L(A.info,A.infoEN), kind:"readback", lead:null,
+    required:[
+      E(`QNH ${s.qnh}`,`QNH ${s.qnh}`,true,ctx=>hasNum(ctx,s.qnh)),
+      E(`zgłoszenie ${s.dest}`,`report ${s.dest}`,false,ctx=>hasWord(ctx,s.dest)||nonTrivial(ctx))
+    ],
+    followup:{ pl:`${cs}, do usłyszenia.`, en:`${cs}, good day.` },
+    hint:{ pl:`QNH ${s.qnh}, zgłoszę ${s.dest}; ${cs}.`, en:`QNH ${s.qnh}, will report ${s.dest}; ${cs}.` }
+  });
+
+  return T;
+}
+
+/* ============================================================
+   MODE B — intent bank (free conversation, mostly FIS)
+   ============================================================ */
+function buildIntents(){
+  const s = FS, A = FS.apt, cs = s.call;
+  return [
+    { id:"radio_check", cat:"Radio check",
+      kw:["radio check","jak mnie slyszysz","how do you read","sprawdzenie"],
+      respond:()=> L(`${cs}, ${A.info}, słyszę cię głośno i wyraźnie.`,
+                     `${cs}, Poznań Information, read you five.`) },
+    { id:"position", cat:"Zgłoszenie pozycji",
+      kw:["pozycja","punkt","nad","mijam","wysokosc","position","overhead","passing","point"],
+      respond:()=> L(`${cs}, w kontakcie radarowym, QNH ${s.qnh}. Zgłoś ${s.dest}.`,
+                     `${cs}, radar contact, QNH ${s.qnh}. Report ${s.dest}.`) },
+    { id:"weather", cat:"Pogoda / meteo",
+      kw:["pogoda","meteo","warunki","qnh","metar","weather","wind","wiatr"],
+      respond:()=> L(`${cs}, QNH ${s.qnh}, wiatr ${s.wind.dir} stopni ${s.wind.spd} węzłów, widzialność ponad 10 kilometrów, bez zjawisk.`,
+                     `${cs}, QNH ${s.qnh}, wind ${s.wind.dir} degrees ${s.wind.spd} knots, visibility more than 10 km, no significant weather.`) },
+    { id:"traffic", cat:"Informacja o ruchu",
+      kw:["ruch","traffic","kolizja","inny samolot"],
+      respond:()=> Math.random()<.5
+        ? L(`${cs}, ruch nieznany, na godzinie ${randInt(9,12)}, w odległości 5 kilometrów, kierunek przeciwny.`,
+            `${cs}, unknown traffic, ${randInt(9,12)} o'clock, 5 km, opposite direction.`)
+        : L(`${cs}, w Twojej okolicy bez znanego ruchu.`,
+            `${cs}, no reported traffic in your vicinity.`) },
+    { id:"level_change", cat:"Zmiana wysokości",
+      kw:["zmieniam wysokosc","wznosze","znizam","poziom","climbing","descending","changing level","climb","descend"],
+      respond:()=> L(`${cs}, zrozumiałem, zgłoś osiągnięcie nowej wysokości.`,
+                     `${cs}, roger, report reaching new level.`) },
+    { id:"route_change", cat:"Zmiana trasy",
+      kw:["zmiana trasy","kieruje sie","route","direct","zmieniam kurs","heading"],
+      respond:()=> L(`${cs}, zrozumiałem zmianę trasy, kontynuuj i zgłoś następny punkt.`,
+                     `${cs}, roger route change, continue and report next point.`) },
+    { id:"reporting_point", cat:"Punkt meldunkowy",
+      kw:["zglaszam","nad","mijam","reporting","abeam"],
+      respond:()=> L(`${cs}, dziękuję, zgłoś ${s.dest}.`,
+                     `${cs}, thank you, report ${s.dest}.`) },
+    { id:"airport_avail", cat:"Dostępność lotniska",
+      kw:["dostepnosc","lotnisko docelowe","zapasowe","alternate","available","otwarte"],
+      respond:()=> L(`${cs}, lotnisko ${s.dest} czynne, pas w użyciu ${s.rwy}, QNH ${s.qnh}.`,
+                     `${cs}, ${s.dest} available, runway ${s.rwy} in use, QNH ${s.qnh}.`) },
+    { id:"close_fpl", cat:"Zamknięcie planu lotu",
+      kw:["zamykam plan","zamkniecie planu","close flight plan","wyladowalem","landed"],
+      respond:()=> L(`${cs}, plan lotu zamknięty, dziękuję. Do usłyszenia.`,
+                     `${cs}, flight plan closed, thank you. Good day.`) },
+    { id:"say_again", cat:"Say again",
+      kw:["powtorz","say again","nie zrozumialem"],
+      respond:()=> L(`${cs}, ${lastAtcText || "brak wcześniejszej transmisji"}.`, `${cs}, ${lastAtcText||"no previous transmission"}.`) },
+    { id:"standby", cat:"Standby",
+      kw:["czekaj","standby"],
+      respond:()=> L(`${cs}, czekaj, wywołam.`, `${cs}, standby.`) },
+    { id:"farewell", cat:"Pożegnanie",
+      kw:["do widzenia","dziekuje","koncze","goodbye","thanks","good day","zegnam"],
+      respond:()=> L(`${cs}, do usłyszenia, szczęśliwego lotu.`,
+                     `${cs}, good day, safe flight.`) }
+  ];
+}
+let INTENTS = [];
+
+function matchIntent(ctx){
+  let best=null, bestScore=0;
+  for(const it of INTENTS){
+    let score=0;
+    for(const k of it.kw) if(ctx.norm.includes(stripDiacritics(k))) score += k.split(" ").length;
+    if(score>bestScore){ bestScore=score; best=it; }
+  }
+  return bestScore>0 ? best : null;
+}
+
+/* ============================================================
+   Speech: TTS + STT
+   ============================================================ */
+let voices=[];
+function loadVoices(){ voices = window.speechSynthesis ? speechSynthesis.getVoices() : []; updateVoiceInfo(); }
+if(window.speechSynthesis){
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+}
+function pickVoice(){
+  const want = isEN() ? "en" : "pl";
+  let v = voices.find(x=>x.lang && x.lang.toLowerCase().startsWith(want));
+  if(!v && want==="pl") v = voices.find(x=>x.lang && x.lang.toLowerCase().startsWith("en"));
+  return v || voices[0] || null;
+}
+function updateVoiceInfo(){
+  const el = document.getElementById("voiceInfo");
+  if(!el) return;
+  const v = pickVoice();
+  el.textContent = v ? `Głos: ${v.name} (${v.lang})` : "Brak głosu systemowego dla TTS.";
+}
+function speak(text){
+  if(!text) return;
+  lastAtcText = text;
+  if(!document.getElementById("ttsOn").checked || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const v = pickVoice();
+  if(v){ u.voice=v; u.lang=v.lang; } else u.lang = isEN()?"en-US":"pl-PL";
+  u.rate = 1.02; u.pitch = 0.95;
+  speechSynthesis.speak(u);
+}
+
+// STT
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recog=null, listening=false, finalBuf="";
+function initRecog(){
+  if(!SR) return null;
+  const r = new SR();
+  r.lang = isEN()?"en-US":"pl-PL";
+  r.interimResults = true;
+  r.continuous = true;
+  r.onresult = (e)=>{
+    let interim="";
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const t = e.results[i][0].transcript;
+      if(e.results[i].isFinal) finalBuf += t + " ";
+      else interim += t;
+    }
+    document.getElementById("interim").textContent = (finalBuf+interim).trim();
+  };
+  r.onend = ()=>{
+    if(listening){ // keep alive during PTT hold
+      try{ r.start(); }catch(_){}
+    }
+  };
+  r.onerror = (e)=>{ /* ignore no-speech etc. */ };
+  return r;
+}
+function startListen(){
+  if(!SR || listening) return;
+  finalBuf=""; document.getElementById("interim").textContent="";
+  recog = initRecog();
+  listening=true;
+  document.getElementById("ptt").classList.add("live");
+  try{ recog.start(); }catch(_){}
+}
+function stopListen(){
+  if(!listening) return;
+  listening=false;
+  document.getElementById("ptt").classList.remove("live");
+  try{ recog.stop(); }catch(_){}
+  const text = finalBuf.trim();
+  document.getElementById("interim").textContent="";
+  if(text) handlePilot(text);
+}
+
+/* ============================================================
+   UI helpers
+   ============================================================ */
+const $ = id => document.getElementById(id);
+function addMsg(who, text, cls){
+  const log = $("log");
+  const d = document.createElement("div");
+  d.className = "msg "+who;
+  const wn = who==="atc" ? (currentStation()||"ATC") : who==="pilot" ? "Pilot · "+FS.call : "System";
+  d.innerHTML = `<div class="who">${wn}</div><div class="bubble ${cls||""}">${escapeHtml(text)}</div>`;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+function escapeHtml(s){ return s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+function currentStation(){
+  if(CFG.mode==="free") return isEN()?FS.apt.infoEN:FS.apt.info;
+  const t = TURNS[turnIdx]; return t? t.station : "";
+}
+function setStatus(html){ $("status").innerHTML = html; }
+
+function renderStrips(){
+  const wrap = $("strips");
+  if(CFG.mode==="free"){
+    wrap.innerHTML = `<div class="strip cur"><span class="dot"></span>Swobodna rozmowa · ${isEN()?FS.apt.infoEN:FS.apt.info}</div>
+      <div class="side-note">Tryb intencji — mów w dowolnej kolejności: pozycja, pogoda, ruch, zmiana wysokości/trasy, zakończenie.</div>`;
+    return;
+  }
+  wrap.innerHTML="";
+  TURNS.forEach((t,i)=>{
+    const d=document.createElement("div");
+    d.className="strip"+(i<turnIdx?" done":"")+(i===turnIdx?" cur":"");
+    const st = i<turnIdx?"OK":i===turnIdx?"…":"";
+    d.innerHTML=`<span class="dot"></span><span>${t.station}</span><span class="st">${st}</span>`;
+    wrap.appendChild(d);
+  });
+}
+function renderInstruments(){
+  const A=FS.apt;
+  const freq = CFG.mode==="free" ? A.freqInfo
+    : (turnIdx<TURNS.length && /Wieża|Tower/.test(TURNS[turnIdx].station)) ? A.freqTower
+    : (turnIdx<TURNS.length && /Informacja|Information/.test(TURNS[turnIdx].station)) ? A.freqInfo
+    : A.freqDelivery;
+  const rows=[
+    ["Częstotliwość",freq],["Squawk",FS.squawk],["QNH",FS.qnh],
+    ["Wiatr",`${FS.wind.dir}° / ${FS.wind.spd} kt`],["Pas",FS.rwy],["ATIS",FS.atis]
+  ];
+  $("instruments").innerHTML = rows.map(([k,v])=>
+    `<div class="gauge"><div class="k">${k}</div><div class="v mono">${v}</div></div>`).join("");
+}
+function renderHint(){
+  const el=$("hint");
+  if(CFG.mode==="free"){
+    el.innerHTML = `<div class="lbl">Przykłady intencji</div>
+      • ${L("Poznań Informacja, "+FS.call+", nad "+FS.point+", "+FS.alt+" stóp, QNH "+FS.qnh,
+             "Poznań Information, "+FS.call+", overhead "+FS.point+", "+FS.alt+" ft, QNH "+FS.qnh)}<br>
+      • ${L("Proszę o aktualną pogodę / QNH.","Request present weather / QNH.")}<br>
+      • ${L("Proszę o informację o ruchu.","Request traffic information.")}<br>
+      • ${L("Zmieniam wysokość na 2000 stóp.","Changing level to 2000 feet.")}<br>
+      • ${L("Kończę łączność, dziękuję.","Closing, thank you.")}`;
+    return;
+  }
+  const t=TURNS[turnIdx];
+  if(!t){ el.textContent=""; return; }
+  if(CFG.lang==="both"){
+    el.innerHTML = `<div class="lbl">PL</div>${escapeHtml(t.hint.pl)}<div class="lbl" style="margin-top:8px">EN</div>${escapeHtml(t.hint.en)}`;
+  } else {
+    el.innerHTML = `<div class="lbl">Powiedz coś w stylu</div>${escapeHtml(isEN()?t.hint.en:t.hint.pl)}`;
+  }
+}
+function renderAll(){ renderStrips(); renderInstruments(); renderHint(); }
+
+/* ============================================================
+   Core: handle pilot transmission
+   ============================================================ */
+async function handlePilot(text){
+  addMsg("pilot", text);
+  if(CFG.mode==="free"){ await handleFree(text); }
+  else { await handleLesson(text); }
+  renderAll();
+}
+
+/* ---- deterministic evaluation of a lesson turn ---- */
+function evalTurn(turn, ctx){
+  const missingCritical=[], missingStyle=[];
+  for(const e of turn.required){
+    if(!e.test(ctx)){
+      (e.critical?missingCritical:missingStyle).push(e.label[isEN()?"en":"pl"]);
+    }
+  }
+  return { missingCritical, missingStyle,
+           ok: missingCritical.length===0 };
+}
+
+async function handleLesson(text){
+  const turn = TURNS[turnIdx];
+  if(!turn) return;
+  const ctx = ctxFor(text);
+  stats.total++;
+  const det = evalTurn(turn, ctx);
+
+  // Deterministic hard gate first (safety numbers) — always enforced.
+  if(!det.ok){
+    curTurnAttempted = true; stats.retries++;
+    const miss = det.missingCritical.join(", ");
+    const ask = L(
+      `${FS.call}, potwierdź: ${miss}.`,
+      `${FS.call}, confirm: ${miss}.`);
+    addMsg("sys", L("Brakuje elementu bezpieczeństwa: ","Missing safety element: ")+miss, "fb-bad");
+    addMsg("atc", ask); speak(ask);
+    setStatus(L(`<b>Powtórz</b> — brakuje: ${miss}`,`<b>Say again</b> — missing: ${miss}`));
+    return;
+  }
+
+  // Passed hard gate. Optionally ask LLM for softer, instructor feedback.
+  let feedback=null, atcOverride=null;
+  if(OL.enabled && OL.ok){
+    const llm = await askOllama(text, turn);
+    if(llm){
+      feedback = llm.informacja_zwrotna_dla_pilota;
+      if(llm.odpowiedz_kontrolera) atcOverride = llm.odpowiedz_kontrolera;
+      // LLM never overrides the hard gate; it only enriches feedback.
+    }
+  }
+
+  if(det.missingStyle.length){
+    const styleMsg = feedback || L(
+      `Drobna uwaga: warto dodać ${det.missingStyle.join(", ")}. Kontynuujemy.`,
+      `Minor note: consider adding ${det.missingStyle.join(", ")}. Continuing.`);
+    addMsg("sys", styleMsg, "fb-warn");
+  } else if(feedback){
+    addMsg("sys", feedback, "fb-good");
+  } else {
+    addMsg("sys", L("Poprawnie.","Correct."), "fb-good");
+  }
+
+  if(!curTurnAttempted) stats.firstTry++;
+  curTurnAttempted=false;
+
+  // Speak follow-up (the next instruction) and advance.
+  const fu = atcOverride || (isEN()?turn.followup.en:turn.followup.pl);
+  advanceTurn(fu);
+}
+
+function advanceTurn(followupText){
+  if(followupText){ addMsg("atc", followupText); speak(followupText); }
+  turnIdx++;
+  if(turnIdx>=TURNS.length){ finishFlight(); return; }
+  startTurn();
+}
+
+function startTurn(){
+  const t = TURNS[turnIdx];
+  if(!t) return;
+  if(t.lead){
+    const lead = isEN()?t.lead.en:t.lead.pl;
+    addMsg("atc", lead); speak(lead);
+  }
+  const kindTxt = t.kind==="readback" ? L("Powtórz (readback) instrukcję ATC.","Read back the ATC instruction.")
+    : t.kind==="report" ? L("Zgłoś wymaganą informację.","Report the required information.")
+    : L("Nadaj wywołanie do stacji.","Make your call to the station.");
+  setStatus(`<b>${t.station}</b> — ${kindTxt}`);
+  renderAll();
+}
+
+/* ---- free mode ---- */
+async function handleFree(text){
+  const ctx = ctxFor(text);
+  let reply=null, fbGood=true;
+
+  if(OL.enabled && OL.ok){
+    const llm = await askOllama(text, null);
+    if(llm){
+      if(llm.informacja_zwrotna_dla_pilota && llm.ocena!=="poprawna")
+        addMsg("sys", llm.informacja_zwrotna_dla_pilota, llm.ocena==="niezrozumiala"?"fb-bad":"fb-warn");
+      reply = llm.odpowiedz_kontrolera;
+    }
+  }
+  if(!reply){
+    const it = matchIntent(ctx);
+    if(it){ reply = it.respond(); }
+    else {
+      reply = L(`${FS.call}, powtórz, nie zrozumiałem. Potwierdź znak wywoławczy.`,
+                `${FS.call}, say again, not understood. Confirm your callsign.`);
+      fbGood=false;
+    }
+  }
+  if(!fbGood) addMsg("sys", L("Nie rozpoznano intencji — kontroler prosi o powtórzenie.","Intent not recognised — controller asks to say again."),"fb-warn");
+  addMsg("atc", reply); speak(reply);
+}
+
+/* ============================================================
+   Ollama integration (optional, local)
+   ============================================================ */
+function flightStateJSON(){
+  return JSON.stringify({
+    znak:FS.call, pozycja:FS.point, wysokosc:FS.alt, qnh:FS.qnh, squawk:FS.squawk,
+    pas:FS.rwy, wiatr:`${FS.wind.dir}/${FS.wind.spd}`, atis:FS.atis,
+    plan_lotu_do:FS.dest, ostatnia_stacja:currentStation()
+  });
+}
+function systemPrompt(turn){
+  const st = currentStation();
+  const intent = turn ? (isEN()?"read back / report as required":"powtórzenie/zgłoszenie zgodnie z etapem")
+                      : (isEN()?"free FIS conversation":"swobodna rozmowa z Informacją (FIS)");
+  return `Jesteś kontrolerem ruchu lotniczego na stanowisku ${st} lotniska ${FS.apt.name} oraz jednocześnie cierpliwym instruktorem szkolącym pilota-ucznia w łączności radiowej. Użytkownik nada transmisję rozpoznaną przez system STT (może zawierać drobne błędy rozpoznania mowy).
+
+Stan lotu: ${flightStateJSON()}
+Oczekiwana treść transmisji na tym etapie: ${intent}
+
+Zwróć WYŁĄCZNIE JSON w formacie:
+{"ocena":"poprawna"|"drobny_blad"|"brak_kluczowego_elementu"|"niezrozumiala","brakujace_elementy":["..."],"informacja_zwrotna_dla_pilota":"krótkie, konkretne, po polsku, tonem życzliwego instruktora","odpowiedz_kontrolera":"naturalna odpowiedź stacji zgodna z realną frazeologią i stanem lotu"}
+
+Zasady:
+- Jeśli brakuje liczby bezpieczeństwa (squawk/QNH/pas/wysokość) — ocena "brak_kluczowego_elementu", kontroler prosi konkretnie o tę wartość.
+- Drobne niedociągnięcia stylistyczne — ocena "drobny_blad", rozmowa toczy się dalej.
+- Nigdy nie wymyślaj wartości liczbowych spoza podanego stanu lotu.`;
+}
+async function askOllama(userText, turn){
+  try{
+    const res = await fetch("http://localhost:11434/api/chat",{
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        model: OL.model, stream:false, format:"json",
+        options:{ temperature:0.3 },
+        messages:[
+          { role:"system", content: systemPrompt(turn) },
+          { role:"user", content: userText }
+        ]
+      })
+    });
+    if(!res.ok) throw new Error("http "+res.status);
+    const data = await res.json();
+    const content = data.message ? data.message.content : "";
+    return JSON.parse(content);
+  }catch(err){
+    // parse/network failure -> fall back to rule engine
+    return null;
+  }
+}
+async function testOllama(){
+  const el=$("olStatus");
+  el.className="ol-status ol-off"; el.textContent="Testowanie…";
+  OL.model = $("olModel").value.trim();
+  try{
+    const res = await fetch("http://localhost:11434/api/chat",{
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ model:OL.model, stream:false,
+        messages:[{role:"user",content:"Odpowiedz jednym słowem: OK"}] })
+    });
+    if(!res.ok) throw new Error("http "+res.status);
+    await res.json();
+    OL.ok=true; el.className="ol-status ol-ok"; el.textContent="Połączono ✓ ("+OL.model+")";
+  }catch(err){
+    OL.ok=false; el.className="ol-status ol-err";
+    el.textContent="Brak połączenia z Ollamą — działa silnik regułowy.";
+  }
+}
+
+/* ============================================================
+   Flight lifecycle
+   ============================================================ */
+function startTraining(){
+  FS = newFlightState();
+  turnIdx=0; stats={total:0,firstTry:0,retries:0}; curTurnAttempted=false; lastAtcText="";
+  INTENTS = buildIntents();
+  $("log").innerHTML="";
+  $("setup").classList.add("hidden");
+  $("training").classList.remove("hidden");
+  updateVoiceInfo();
+  syncModeChips();
+
+  if(CFG.mode==="free"){
+    renderAll();
+    const greet = L(`${FS.apt.info}, dzień dobry. Stacja gotowa — nadaj wiadomość.`,
+                    `${FS.apt.infoEN}, good day. Station ready — pass your message.`);
+    addMsg("sys", L("Tryb swobodny. Mów w dowolnej kolejności; kontroler odpowiada na intencję.",
+                    "Free mode. Speak in any order; the controller responds to your intent."));
+    setStatus(L(`<b>${FS.apt.info}</b> — swobodna rozmowa`,`<b>${FS.apt.infoEN}</b> — free conversation`));
+  } else {
+    TURNS = buildScenario();
+    renderAll();
+    addMsg("sys", L("Tryb Lekcja. Do służb ATC nadajesz od razu; do Informacji (FIS) wywołujesz i czekasz na odzew.",
+                    "Lesson mode. To ATC transmit directly; to Information (FIS) call and wait for reply."));
+    startTurn();
+  }
+}
+
+function finishFlight(){
+  setStatus(L("<b>Lot zakończony</b> — zobacz podsumowanie.","<b>Flight complete</b> — see summary."));
+  const clean = stats.firstTry, retr = stats.total - stats.firstTry;
+  const bg=document.createElement("div"); bg.className="modal-bg";
+  bg.innerHTML=`<div class="modal">
+    <h2>${L("Podsumowanie lotu","Flight summary")}</h2>
+    <div class="stat-row"><span>${L("Ukończone kroki","Completed steps")}</span><span class="v">${TURNS.length}</span></div>
+    <div class="stat-row"><span>${L("Poprawnie za pierwszym razem","Correct first time")}</span><span class="v">${clean}</span></div>
+    <div class="stat-row"><span>${L("Wymagało powtórki","Needed a retry")}</span><span class="v">${Math.max(0,retr)}</span></div>
+    <div class="stat-row"><span>${L("Wszystkich transmisji","Total transmissions")}</span><span class="v">${stats.total}</span></div>
+    <div style="margin-top:18px;display:flex;gap:10px">
+      <button class="start-btn" id="mNew">${L("▶ Nowy lot (nowe parametry)","▶ New flight")}</button>
+      <button class="btn-sm" id="mClose" style="width:auto;margin:0;padding:14px 18px">${L("Zamknij","Close")}</button>
+    </div></div>`;
+  document.body.appendChild(bg);
+  $("mNew").onclick=()=>{ bg.remove(); startTraining(); };
+  $("mClose").onclick=()=>bg.remove();
+}
+
+/* ============================================================
+   Wiring / events
+   ============================================================ */
+function selChoice(groupId, val, target){
+  document.querySelectorAll(`#${groupId} .choice`).forEach(c=>c.classList.toggle("sel", c.dataset.v===val));
+}
+document.querySelectorAll("#cfgLang .choice").forEach(c=>c.onclick=()=>{CFG.lang=c.dataset.v;selChoice("cfgLang",c.dataset.v);});
+document.querySelectorAll("#cfgMode .choice").forEach(c=>c.onclick=()=>{
+  CFG.mode=c.dataset.v;selChoice("cfgMode",c.dataset.v);
+  $("cfgScenWrap").style.display = c.dataset.v==="lesson" ? "" : "none";
+});
+document.querySelectorAll("#cfgScen .choice").forEach(c=>c.onclick=()=>{CFG.scenario=c.dataset.v;selChoice("cfgScen",c.dataset.v);});
+
+$("btnStart").onclick=()=>{
+  CFG.call = ($("cfgCall").value.trim()||"SP-SMF");
+  CFG.apt = $("cfgApt").value;
+  startTraining();
+};
+$("btnConfig").onclick=()=>{ $("training").classList.add("hidden"); $("setup").classList.remove("hidden"); if(window.speechSynthesis) speechSynthesis.cancel(); };
+$("btnRestart").onclick=()=>{ if(FS) startTraining(); };
+
+// mode chips (switch during training)
+function syncModeChips(){
+  document.querySelectorAll("#modeChips .chip").forEach(c=>c.classList.toggle("sel", c.dataset.m===CFG.mode));
+}
+document.querySelectorAll("#modeChips .chip").forEach(c=>c.onclick=()=>{
+  if(CFG.mode===c.dataset.m) return;
+  CFG.mode=c.dataset.m; startTraining();
+});
+
+// PTT (press & hold)
+const ptt=$("ptt");
+const down=e=>{ e.preventDefault(); startListen(); };
+const up=e=>{ e.preventDefault(); stopListen(); };
+ptt.addEventListener("pointerdown",down);
+ptt.addEventListener("pointerup",up);
+ptt.addEventListener("pointerleave",()=>{ if(listening) stopListen(); });
+ptt.addEventListener("pointercancel",()=>{ if(listening) stopListen(); });
+
+// text fallback
+function sendText(){
+  const v=$("textIn").value.trim();
+  if(!v) return;
+  $("textIn").value="";
+  handlePilot(v);
+}
+$("sendText").onclick=sendText;
+$("textIn").addEventListener("keydown",e=>{ if(e.key==="Enter") sendText(); });
+
+// controls
+$("btnRepeat").onclick=()=>{ if(lastAtcText) speak(lastAtcText); };
+$("btnSkip").onclick=()=>{
+  if(CFG.mode!=="lesson") return;
+  const t=TURNS[turnIdx]; if(!t) return;
+  addMsg("sys", L("Pominięto krok (z podpowiedzią). ","Step skipped (with hint). ")+(isEN()?t.hint.en:t.hint.pl),"fb-warn");
+  curTurnAttempted=false;
+  advanceTurn(isEN()?t.followup.en:t.followup.pl);
+  renderAll();
+};
+
+// ollama
+$("olEnable").onchange=e=>{
+  OL.enabled=e.target.checked;
+  if(OL.enabled) testOllama();
+  else { $("olStatus").className="ol-status ol-off"; $("olStatus").textContent="Wyłączony"; }
+};
+$("olTest").onclick=testOllama;
+
+// STT availability warning on setup
+(function(){
+  const w=$("sttWarn");
+  if(!SR){
+    w.innerHTML="⚠ Ta przeglądarka nie wspiera rozpoznawania mowy (Web Speech API). Użyj Chrome/Edge, "+
+      "albo korzystaj z <b>pola tekstowego</b> — aplikacja w pełni działa również bez mikrofonu.";
+  } else {
+    w.innerHTML="🎙 Rozpoznawanie mowy dostępne. Najlepiej działa w Chrome/Edge. Pole tekstowe zawsze dostępne jako alternatywa.";
+  }
+})();
+
+// disable PTT if no STT
+if(!SR){ ptt.disabled=true; ptt.textContent="🎙 Mikrofon niedostępny — użyj pola tekstowego"; ptt.style.opacity=".6"; ptt.style.cursor="not-allowed"; }
+</script>
+</body>
+</html>
